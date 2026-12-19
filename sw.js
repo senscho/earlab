@@ -1,5 +1,5 @@
 "use strict";
-const CACHE = "earlab-shell-v6";
+const CACHE = "earlab-shell-v7";
 const ASSETS = ["./", "./index.html", "./style.css", "./app.js", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));

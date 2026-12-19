@@ -7,3 +7,5 @@
 .modes .mode:last-child{grid-column:auto}.scan-track{height:28px;border-radius:6px;background:#cfd8e3;position:relative;overflow:hidden;margin:16px 0 6px}.scan-track span{position:absolute;top:0;bottom:0}.scan-track .heard{background:#219779}.scan-track .miss{background:#d06543}.scan-track .unknown{background:#a9b6c6}.scan-legend{font-size:12px}.scan-legend span:nth-child(1){color:#007c78}.scan-legend span:nth-child(2){color:#bc4e2d}.scan-legend span:nth-child(3){color:#66768a}.refine{margin-bottom:7px;text-align:left}.scan-latest .card{margin:18px 0 0;box-shadow:none;background:#f8fafc}.scan-live .chosen{border-color:var(--teal);background:#e2f5f3;color:#006b63}.scan-live [data-hearing="miss"].chosen{border-color:#d06543;background:#fff1ea;color:#9e4529}
 
 .transition-tap{min-height:140px;font-size:23px;margin:16px 0 8px;touch-action:manipulation;user-select:none}
+
+.scan-live .transition-tap{min-height:98px;margin:6px 0 4px}.scan-live .big{margin:5px 0}.trace-plot{max-height:220px}.scan-graph{margin-top:12px}.scan-graph .val{gap:6px;min-height:28px}.scan-live .note{margin:6px 0}
