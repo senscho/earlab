@@ -4,10 +4,12 @@
 <main><nav id="appNav" hidden><button data-tab="home">홈</button><button class="active" data-tab="test">테스트</button><button data-tab="results">결과 <span id="count"></span></button><button data-tab="history">측정 이력</button></nav>
 <section id="home" class="page home-screen">
 <div class="home-main"><h1>청력 테스트</h1><div id="homeConditions"><div id="conditionsForm" class="conditions-form">
-<div class="condition-top"><label for="phoneVolume">iPhone 볼륨 (수동 기록)</label><output id="phoneVolumeValue" for="phoneVolume">25%</output></div>
-<input id="phoneVolume" type="range" min="0" max="100" step="1" value="25"><div class="ends"><span>0%</span><span>100%</span></div>
+<div class="condition-top"><label for="phoneVolume">iPhone 볼륨 (수동 기록)</label><output id="phoneVolumeValue" for="phoneVolume">50%</output></div>
+<input id="phoneVolume" type="range" min="0" max="100" step="1" value="50"><div class="ends"><span>0%</span><span>100%</span></div>
 <div class="condition-pair"><div><label for="headphoneModel">AirPods 모델</label><select id="headphoneModel"><option value="">선택</option><option>AirPods Pro 1</option><option>AirPods Pro 2</option><option>AirPods Pro 3</option><option>AirPods 1</option><option>AirPods 2</option><option>AirPods 3</option><option>AirPods 4</option><option>AirPods 4 (ANC)</option><option>AirPods Max</option><option>기타 / 모름</option></select></div><div><label for="noiseControl">소음 제어</label><select id="noiseControl"><option value="">선택</option><option value="ANC">노이즈 캔슬링</option><option value="Off">끔</option><option value="Transparency">주변음 허용</option><option value="Adaptive">적응형</option><option value="Unknown">기타 / 모름</option></select></div></div>
-<p class="note">제어센터에서 확인한 미디어 볼륨을 입력하세요. 실제 볼륨 제어가 아니며 낮게 고정하세요.</p>
+<div class="shortcut-actions"><button type="button" class="secondary" id="setVolumeShortcut">50% 자동 설정</button><a href="https://www.icloud.com/shortcuts/4df776df01ca4c33b7ced249d0553e8c" target="_blank" rel="noopener">단축어 설치</a></div>
+<div id="shortcutStatus" class="note" role="status" hidden></div><button id="confirmShortcutVolume" type="button" class="secondary" hidden>제어센터에서 50% 확인했어요</button>
+<p class="note">볼륨은 수동 기록 또는 단축어로 설정할 수 있습니다. 50%는 표준 설정이며 안전 음압을 보장하지 않습니다. 불편하면 볼륨을 낮추세요.</p>
 </div></div><button id="homeStart" class="primary home-start">시작</button><p class="home-safety">AirPods를 연결하고 시스템 볼륨을 낮게 고정하세요. 모노 오디오·공간 음향·적응형 음향·청각 보정을 끄고 좌우 밸런스를 중앙에 맞추고 노이즈 캔슬링 상태를 고정하세요. 불편하면 즉시 중단하세요.</p><p class="note">디지털 상한 −35 dBFS · 실제 음압 미보정<br>임상 진단용 아님</p></div>
 <button id="homeAdvanced" class="home-advanced">고급 기능 및 측정 이력</button>
 </section>

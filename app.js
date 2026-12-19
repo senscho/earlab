@@ -1,5 +1,5 @@
 "use strict";
-const BUILD_NUMBER=15,BUILD_TIME="12/18 20:30 PT";
+const BUILD_NUMBER=16,BUILD_TIME="12/18 22:20 PT";
 function renderBuild(){const label=document.getElementById("buildVersion");if(!label)return;const colors=["#a5f3fc","#fde68a","#c4b5fd","#fca5a5","#86efac","#f9a8d4"];label.textContent="Build "+BUILD_NUMBER+" · "+BUILD_TIME;label.style.color=colors[BUILD_NUMBER%colors.length];label.style.borderColor=colors[BUILD_NUMBER%colors.length]}
 const $=id=>document.getElementById(id), F=[125,250,500,1000,2000,3000,4000,6000,8000,12000,16000], LOW=-100,HIGH=-35, INITIAL=-65;
 const modes=[['scan','Adaptive Threshold Trace','주파수별 음량 경계 자동 추적','∿'],['compare','L/R Compare','좌우 교대 비프','↔'],['sweep','Frequency Sweep','좌우 주파수 순회','∿'],['manual','Manual Threshold','슬라이더로 임계값 기록','≋'],['blind','Blind Adaptive','연속 랜덤 비프 · 자동 적응','◉'],['2afc','2AFC','두 구간 중 소리 선택','Ⅱ']];
@@ -354,15 +354,16 @@ function storeSession(status='manual'){
 }
 function saveHistory(){try{localStorage.setItem('earlab-v1',JSON.stringify(history));return true}catch{return false}}
 $('save').onclick=()=>{if(storeSession()){$('save').textContent='저장 완료';$('save').disabled=true}else alert('브라우저 저장에 실패했습니다. CSV로 내보내세요.')};function structuredCloneSafe(x){return JSON.parse(JSON.stringify(x))}
-function csvExport(data,t,settings=sessionSettings){const cols=['type','timestamp','mode','freq_hz','ear','repeat','threshold_dbfs','quality','reversals','trial_level_dbfs','catch','slot','response','correct','test_id','trial_id','onset_ms','response_ms','tap_ms','assigned','nominal_dbfs','from_hz','to_hz','end_ms','direction','candidate_lo_dbfs','candidate_hi_dbfs','bound_dbfs','bound_relation'];const rows=data.filter(x=>x.freq).map(x=>{const r=Array(cols.length).fill('');Object.assign(r,{0:'threshold',1:x.time,2:x.mode,3:x.freq,4:x.ear,5:x.rep??'',6:x.value??'',7:x.quality,8:x.rev?.join(';')??'',14:x.testId??'',25:x.boundaryLo??'',26:x.boundaryHi??'',27:x.boundDb??'',28:x.quality==='below range'?'<=':x.quality==='above range'?'>':''});return r});t.forEach(x=>rows.push([x.event||'trial',x.time,x.mode,x.freq,x.ear,x.rep,'','','',x.level,x.catch,x.slot,x.response,x.correct,x.testId,x.trialId,x.onsetMs,x.responseMs,x.tapMs,x.assigned,x.nominalDb,x.fromHz,x.toHz,x.endMs,x.direction,x.candidateLo,x.candidateHi,'','']));const metadata=[settings?.volumePercent??'',settings?.headphoneModel??'',settings?.noiseControl??'',settings?.source??''];cols.push('iphone_volume_percent','headphone_model','noise_control','settings_source');for(const r of rows)r.push(...metadata);const cell=x=>'"'+String(x??'').replaceAll('"','""')+'"';const csv=[cols,...rows].map(r=>r.map(cell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='earlab-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+function csvExport(data,t,settings=sessionSettings){const cols=['type','timestamp','mode','freq_hz','ear','repeat','threshold_dbfs','quality','reversals','trial_level_dbfs','catch','slot','response','correct','test_id','trial_id','onset_ms','response_ms','tap_ms','assigned','nominal_dbfs','from_hz','to_hz','end_ms','direction','candidate_lo_dbfs','candidate_hi_dbfs','bound_dbfs','bound_relation'];const rows=data.filter(x=>x.freq).map(x=>{const r=Array(cols.length).fill('');Object.assign(r,{0:'threshold',1:x.time,2:x.mode,3:x.freq,4:x.ear,5:x.rep??'',6:x.value??'',7:x.quality,8:x.rev?.join(';')??'',14:x.testId??'',25:x.boundaryLo??'',26:x.boundaryHi??'',27:x.boundDb??'',28:x.quality==='below range'?'<=':x.quality==='above range'?'>':''});return r});t.forEach(x=>rows.push([x.event||'trial',x.time,x.mode,x.freq,x.ear,x.rep,'','','',x.level,x.catch,x.slot,x.response,x.correct,x.testId,x.trialId,x.onsetMs,x.responseMs,x.tapMs,x.assigned,x.nominalDb,x.fromHz,x.toHz,x.endMs,x.direction,x.candidateLo,x.candidateHi,'','']));const metadata=[settings?.volumePercent??'',settings?.headphoneModel??'',settings?.noiseControl??'',settings?.source??'',settings?.shortcutRoundTripMs??''];cols.push('iphone_volume_percent','headphone_model','noise_control','settings_source','shortcut_round_trip_ms');for(const r of rows)r.push(...metadata);const cell=x=>'"'+String(x??'').replaceAll('"','""')+'"';const csv=[cols,...rows].map(r=>r.map(cell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='earlab-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 $('export').onclick=()=>csvExport(session,trials);
 function renderHistory(){$('historyBody').innerHTML=history.length?history.map((x,i)=>'<div class="card historyitem"><div><b>'+esc(new Date(x.date).toLocaleString('ko-KR'))+'</b><p>'+x.records.filter(r=>r.freq||r.mode==='scan').length+' 측정 · '+x.trials.filter(t=>t.event!=='tap').length+' 자극</p><p class="history-settings">'+esc(settingsLabel(x.settings))+'</p></div><div class="row"><button class="secondary" data-open="'+i+'">보기</button><button class="secondary" data-csv="'+i+'">CSV</button><button class="secondary" data-del="'+i+'" aria-label="이력 삭제">삭제</button></div></div>').join(''):'<div class="card empty">저장된 측정 이력이 없습니다.</div>';document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const x=history[+b.dataset.open];if(session.length&&!confirm('현재 측정 세션을 저장된 이력으로 바꿀까요?'))return;session=structuredCloneSafe(x.records);trials=structuredCloneSafe(x.trials);sessionSettings=structuredCloneSafe(x.settings??null);markSessionSaved();$('resultNotice').hidden=true;updateCount();tab('results')});document.querySelectorAll('[data-csv]').forEach(b=>b.onclick=()=>{const x=history[+b.dataset.csv];csvExport(x.records,x.trials,x.settings??null)});document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('이 측정 이력을 삭제할까요?')){const i=+b.dataset.del,old=history.splice(i,1)[0];if(!saveHistory()){history.splice(i,0,old);alert('삭제 저장 실패')}renderHistory()}})}
 const NOISE_LABELS={ANC:'노이즈 캔슬링',Off:'끔',Transparency:'주변음 허용',Adaptive:'적응형',Unknown:'모름'};
-function settingsLabel(v){return v?'약 '+v.volumePercent+'% · '+v.headphoneModel+' · '+(NOISE_LABELS[v.noiseControl]||v.noiseControl):'측정 환경 기록 없음'}
+function settingsLabel(v){return v?(v.source==='shortcut user confirmed'?'단축어 확인 ':'약 ')+v.volumePercent+'% · '+v.headphoneModel+' · '+(NOISE_LABELS[v.noiseControl]||v.noiseControl):'측정 환경 기록 없음'}
 function readSettings(){
+ if(shortcutEvidence&&!shortcutEvidence.confirmed){alert('단축어 실행 후 실제 볼륨을 확인하거나 슬라이더로 수동 기록하세요.');return null}
  const volume=Number($('phoneVolume').value),headphoneModel=$('headphoneModel').value,noiseControl=$('noiseControl').value;
  if(!Number.isInteger(volume)||volume<1||volume>100||!headphoneModel||!noiseControl){alert('제어센터에서 볼륨을 확인하고 AirPods 모델과 소음 제어를 선택하세요.');return null}
- return {volumePercent:volume,headphoneModel,noiseControl,source:'manual estimate'}
+ return {volumePercent:volume,headphoneModel,noiseControl,source:shortcutEvidence?.confirmed&&volume===50?'shortcut user confirmed':'manual estimate',...(shortcutEvidence?.confirmed&&volume===50?{shortcutRoundTripMs:shortcutEvidence.roundTripMs}:{})}
 }
 function prepareSessionSettings(fresh){
  const next=readSettings();if(!next)return false;
@@ -375,8 +376,48 @@ function prepareSessionSettings(fresh){
 function initSettings(){
  try{const v=JSON.parse(localStorage.getItem('earlab-settings-v1')||'null');if(v&&Number.isInteger(v.volumePercent)){$('phoneVolume').value=Math.max(0,Math.min(100,v.volumePercent));$('headphoneModel').value=v.headphoneModel;$('noiseControl').value=v.noiseControl}}catch{}
  $('phoneVolumeValue').textContent=$('phoneVolume').value+'%';
- $('phoneVolume').oninput=()=>{$('phoneVolumeValue').textContent=$('phoneVolume').value+'%'}
+ $('phoneVolume').oninput=()=>{$('phoneVolumeValue').textContent=$('phoneVolume').value+'%';shortcutEvidence=null;$('confirmShortcutVolume').hidden=true;$('shortcutStatus').hidden=true}
 }
+// iOS Shortcuts bridge. A callback records duration, not actual hardware volume.
+const SHORTCUT_PENDING='earlab-volume-pending-v1';
+let shortcutEvidence=null;
+function shortcutMessage(text){$('shortcutStatus').hidden=false;$('shortcutStatus').textContent=text}
+function volumeCallbackURL(base,state,nonce){const u=new URL(base);u.search='';u.hash='';u.searchParams.set('earlabVolume',state);u.searchParams.set('nonce',nonce);return u.href}
+function volumeShortcutURL(base,nonce){
+ const p=new URLSearchParams({name:'EarLabVolume','x-success':volumeCallbackURL(base,'success',nonce),'x-cancel':volumeCallbackURL(base,'cancel',nonce),'x-error':volumeCallbackURL(base,'error',nonce)});
+ return 'shortcuts://x-callback-url/run-shortcut?'+p.toString()
+}
+function launchVolumeShortcut(){
+ if(playing)return;
+ if((session.length||trials.length)&&!isSessionSaved()){
+  if(!confirm('측정값을 먼저 이력에 저장하고 볼륨 설정을 진행할까요?'))return;
+  if(!storeSession('partial')){shortcutMessage('이력 저장 실패. CSV를 먼저 내보내세요.');return}
+ }
+ const now=Date.now(),nonce=window.crypto?.randomUUID?.()||now+'-'+Math.random().toString(36).slice(2);
+ const pending={nonce,startedAt:now,headphoneModel:$('headphoneModel').value,noiseControl:$('noiseControl').value};
+ try{localStorage.setItem(SHORTCUT_PENDING,JSON.stringify(pending))}catch{shortcutMessage('브라우저 저장소를 사용할 수 없어 수동 기록이 필요합니다.');return}
+ shortcutEvidence=null;$('confirmShortcutVolume').hidden=true;
+ shortcutMessage('단축어 실행 중… 설치되어 있지 않으면 먼저 설치하세요.');
+ window.location.href=volumeShortcutURL(window.location.href,nonce)
+}
+function handleVolumeCallback(){
+ if(!window.location?.href)return;
+ const u=new URL(window.location.href),state=u.searchParams.get('earlabVolume');if(!state)return;
+ const nonce=u.searchParams.get('nonce');let p=null;
+ try{p=JSON.parse(localStorage.getItem(SHORTCUT_PENDING)||'null')}catch{}
+ u.searchParams.delete('earlabVolume');u.searchParams.delete('nonce');u.searchParams.delete('result');u.searchParams.delete('errorMessage');window.history?.replaceState(null,'',u.href);
+ const elapsed=p?Date.now()-p.startedAt:NaN;
+ if(!p||p.nonce!==nonce||!Number.isFinite(elapsed)||elapsed<0||elapsed>120000){shortcutMessage('단축어 복귀를 확인할 수 없습니다. 다시 실행하거나 볼륨을 수동 기록하세요.');return}
+ try{localStorage.removeItem(SHORTCUT_PENDING)}catch{}
+ if(p.headphoneModel)$('headphoneModel').value=p.headphoneModel;if(p.noiseControl)$('noiseControl').value=p.noiseControl;
+ if(state!=='success'){shortcutMessage('단축어 실행이 완료되지 않았습니다. 볼륨을 직접 확인하세요.');return}
+ shortcutEvidence={roundTripMs:elapsed,confirmed:false};
+ $('phoneVolume').value=50;$('phoneVolumeValue').textContent='50%';
+ $('confirmShortcutVolume').hidden=false;
+ shortcutMessage('단축어 왕복 '+(elapsed/1000).toFixed(2)+'초 · 제어센터에서 실제 볼륨 50%를 확인하세요.')
+}
+$('setVolumeShortcut').onclick=launchVolumeShortcut;
+$('confirmShortcutVolume').onclick=()=>{if(!shortcutEvidence||Number($('phoneVolume').value)!==50)return;shortcutEvidence.confirmed=true;$('confirmShortcutVolume').hidden=true;shortcutMessage('50% 사용자 확인 · 왕복 '+(shortcutEvidence.roundTripMs/1000).toFixed(2)+'초. 측정 중에는 볼륨을 변경하지 마세요.')};
 $('homeStart').onclick=()=>{if(playing||!readSettings())return;mode='scan';scanEar='both';scanSelected=new Set(F);$('ready').checked=true;$('advancedSettings').open=false;renderModes();tab('test');startScan()};
 $('homeAdvanced').onclick=()=>{tab('test');$('advancedSettings').open=true};
-initSettings();renderBuild();renderModes();renderControl();updateCount();
+initSettings();handleVolumeCallback();renderBuild();renderModes();renderControl();updateCount();
