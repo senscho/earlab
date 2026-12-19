@@ -1,5 +1,5 @@
 "use strict";
-const BUILD_NUMBER=12,BUILD_TIME="12/18 20:06 PT";
+const BUILD_NUMBER=13,BUILD_TIME="12/18 20:11 PT";
 function renderBuild(){const label=document.getElementById("buildVersion");if(!label)return;const colors=["#a5f3fc","#fde68a","#c4b5fd","#fca5a5","#86efac","#f9a8d4"];label.textContent="Build "+BUILD_NUMBER+" · "+BUILD_TIME;label.style.color=colors[BUILD_NUMBER%colors.length];label.style.borderColor=colors[BUILD_NUMBER%colors.length]}
 const $=id=>document.getElementById(id), F=[125,250,500,1000,2000,3000,4000,6000,8000,12000,16000], LOW=-100,HIGH=-35, INITIAL=-65;
 const modes=[['scan','Adaptive Threshold Trace','주파수별 음량 경계 자동 추적','∿'],['compare','L/R Compare','좌우 교대 비프','↔'],['sweep','Frequency Sweep','좌우 주파수 순회','∿'],['manual','Manual Threshold','슬라이더로 임계값 기록','≋'],['blind','Blind Adaptive','연속 랜덤 비프 · 자동 적응','◉'],['2afc','2AFC','두 구간 중 소리 선택','Ⅱ']];
@@ -9,7 +9,7 @@ const random=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.l
 function after(ms,fn,token=run){const t=setTimeout(()=>{timers=timers.filter(x=>x!==t);if(token===run)fn()},ms);timers.push(t)}
 async function audio(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio를 지원하지 않는 브라우저입니다.');if(!ctx){ctx=new AC();bus=ctx.createGain();bus.gain.value=0;bus.connect(ctx.destination)}await ctx.resume();if(ctx.state!=='running')throw Error('오디오 활성화 실패. Safari에서 다시 시도하세요.');if(ctx.sampleRate<=32000)throw Error('이 오디오 경로는 16 kHz 테스트를 지원하지 않습니다.');bus.gain.cancelScheduledValues(ctx.currentTime);bus.gain.setValueAtTime(1,ctx.currentTime)}
 function tone(f,e,db,delay=.06,dur=.28){if(!ctx||ctx.state!=='running'||!playing)return;const t=ctx.currentTime+delay,osc=ctx.createOscillator(),gain=ctx.createGain(),merge=ctx.createChannelMerger(2),peak=10**(clamp(db)/20);osc.type='sine';osc.frequency.setValueAtTime(f,t);gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(peak,t+.025);gain.gain.setValueAtTime(peak,t+dur-.025);gain.gain.linearRampToValueAtTime(0,t+dur);osc.connect(gain);gain.connect(merge,0,e==='L'?0:1);merge.connect(bus);nodes.add(osc);osc.onended=()=>{nodes.delete(osc);osc.disconnect();gain.disconnect();merge.disconnect()};osc.start(t);osc.stop(t+dur+.01)}
-function stop(reason='',silent=false){if(hunt)captureScan();run++;playing=false;timers.forEach(clearTimeout);timers=[];if(bus&&ctx){bus.gain.cancelScheduledValues(ctx.currentTime);bus.gain.setValueAtTime(0,ctx.currentTime)}for(const n of nodes){try{n.stop()}catch{}}nodes.clear();test=null;$('stop').disabled=true;if(!silent){renderControl();if(reason)$('live').innerHTML='<div class="livepanel small">'+reason+'</div>'}}
+function stop(reason='',silent=false){document.body?.classList.remove('trace-running');if(hunt)captureScan();run++;playing=false;timers.forEach(clearTimeout);timers=[];if(bus&&ctx){bus.gain.cancelScheduledValues(ctx.currentTime);bus.gain.setValueAtTime(0,ctx.currentTime)}for(const n of nodes){try{n.stop()}catch{}}nodes.clear();test=null;$('stop').disabled=true;if(!silent){renderControl();if(reason)$('live').innerHTML='<div class="livepanel small">'+reason+'</div>'}}
 window.addEventListener('pagehide',()=>stop('',true));document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop('화면 전환으로 중단했습니다.')});window.addEventListener('blur',()=>{if(playing)stop('화면 전환으로 중단했습니다.')});$('stop').onclick=()=>stop('중단했습니다. 완료된 측정값은 결과에 남아 있습니다.');
 $('ready').onchange=()=>{if(!$('ready').checked)stop('준비 상태를 다시 확인하세요.');else renderControl()};
 function tab(id){if(playing)stop('',true);$('appNav').hidden=id==='home';$('stop').hidden=id==='home';document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==id);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='test')renderControl();if(id==='results')renderResults();if(id==='history')renderHistory()}
@@ -35,7 +35,7 @@ $('start').onclick=start;if($('record'))$('record').onclick=()=>{if(!playing)ret
 // Transition-driven coarse search, local frequency zoom, then amplitude bracketing.
 // Adaptive amplitude sweeps at fixed frequencies; trace the relative detection boundary.
 const TRACE_ORDER=[1000,2000,500,3000,4000,6000,8000,12000,16000,250,125],SEEDS=new Set([1000,2000,500]);
-let hunt=null,scanEar='L',scanSelected=new Set(F),scanPace=1000;
+let hunt=null,scanEar='L',scanSelected=new Set(F),scanPace=700;
 const fLabel=f=>Math.round(f).toLocaleString()+' Hz';
 function tracePoints(){return session.filter(r=>r.mode==='scan'&&r.protocol==='trace-v1'&&r.quality==='confirmed'&&Number.isFinite(r.value))}
 function predictRange(f,records){
@@ -56,7 +56,7 @@ function renderScanControl(){
  $('workHead').innerHTML='<h2>Adaptive Threshold Trace</h2><div class="sub">'+desc.scan+'</div>';
  $('controls').innerHTML='<div class="field"><div class="fieldtitle">측정할 귀</div><div class="seg"><button data-scan-ear="L" class="'+(scanEar==='L'?'on':'')+'">왼쪽 L</button><button data-scan-ear="R" class="'+(scanEar==='R'?'on':'')+'">오른쪽 R</button></div></div>'+
  '<div class="field"><div class="fieldtitle">측정 주파수 · '+scanSelected.size+'개</div><div class="chips">'+F.map(f=>'<button class="chip '+(scanSelected.has(f)?'on':'')+'" data-trace-f="'+f+'">'+fmt(f)+' Hz</button>').join('')+'</div><div class="row" style="margin-top:10px"><button class="secondary" data-trace-preset="quick">3개</button><button class="secondary" data-trace-preset="std">6개</button><button class="secondary" data-trace-preset="all">전체</button></div></div>'+
- '<div class="field"><div class="fieldtitle">비프 간격</div><div class="seg">'+[[750,'빠름'],[1000,'기본'],[1500,'천천히']].map(([n,l])=>'<button data-trace-pace="'+n+'" class="'+(scanPace===n?'on':'')+'">'+l+'</button>').join('')+'</div></div>'+
+ '<div class="field"><div class="fieldtitle">비프 간격</div><div class="seg">'+[[450,'빠름'],[700,'기본'],[1200,'천천히']].map(([n,l])=>'<button data-trace-pace="'+n+'" class="'+(scanPace===n?'on':'')+'">'+l+'</button>').join('')+'</div></div>'+
  '<button class="primary" id="scanStart" '+(!$('ready').checked||playing||!scanSelected.size?'disabled':'')+'>자동 경계 추적 시작</button><p class="note">중간 주파수부터 시작합니다. 첫 음량 범위 −65 ~ −35 dBFS. 다음 범위는 이전 결과에 따라 조정되며, 디지털 상한 −35 dBFS를 넘지 않습니다.</p>'+scanGraph();
  $('live').innerHTML='';
  document.querySelectorAll('[data-scan-ear]').forEach(b=>b.onclick=()=>{scanEar=b.dataset.scanEar;renderScanControl()});
@@ -66,12 +66,12 @@ function renderScanControl(){
  $('scanStart').onclick=startScan
 }
 async function startScan(){
- if(playing||!$('ready').checked||!scanSelected.size)return;const token=++run;playing=true;
+ if(playing||!$('ready').checked||!scanSelected.size)return;const token=++run;playing=true;document.body?.classList.add('trace-running');$('controls').innerHTML='<p class="note">오디오 준비 중…</p>';window.scrollTo?.(0,0);
  try{await audio();if(token!==run||!playing){if(!playing&&bus)bus.gain.value=0;return}}
  catch(e){stop();$('live').textContent=e.message;return}
  $('stop').disabled=false;
  hunt={id:Date.now()+'-trace',ear:scanEar,queue:TRACE_ORDER.filter(f=>scanSelected.has(f)),index:0,records:[],pace:scanPace,point:null,pass:null,liveDb:null,time:new Date().toISOString()};
- nextTraceFrequency();$('work').scrollIntoView({block:'start',behavior:'smooth'})
+ nextTraceFrequency()
 }
 function nextTraceFrequency(){
  if(!hunt||!playing)return;
@@ -82,8 +82,9 @@ function nextTraceFrequency(){
 }
 function renderTraceLive(){
  const p=hunt.point;
- $('controls').innerHTML='<div class="livepanel scan-live"><div class="small" id="traceStatus">'+(hunt.ear==='L'?'왼쪽':'오른쪽')+' · '+(hunt.index+1)+'/'+hunt.queue.length+' 주파수</div><div class="big" id="traceFreq">'+fLabel(p.freq)+'</div><div class="note" id="traceRange">'+p.source+'</div><button class="primary transition-tap" id="transitionTap">변화 순간 탭</button><p class="note">들리던 소리가 사라지는 순간만 탭. 최저 레벨에 도착해도 잠시 기다려 줍니다.</p><div class="row"><button class="secondary" id="heardAll" disabled>다 들렸어요</button><button class="secondary" id="heardNone" disabled>다 안 들렸어요</button></div><div class="row" style="margin-top:8px"><button class="secondary" id="traceRepeat" disabled>다시 스윕</button><button class="secondary" id="traceSkip">건너뛰기</button></div></div><div id="traceGraph">'+scanGraph(hunt)+'</div>';
+ $('controls').innerHTML='<div class="livepanel scan-live"><div class="trace-head"><div class="small" id="traceStatus">'+(hunt.ear==='L'?'왼쪽':'오른쪽')+' · '+(hunt.index+1)+'/'+hunt.queue.length+' 주파수</div><div class="big" id="traceFreq">'+fLabel(p.freq)+'</div></div><div class="note" id="traceRange">'+p.source+'</div><button class="primary transition-tap" id="transitionTap">변화 순간 탭</button><p class="note trace-instruction">들리던 비프가 사라지는 순간 탭</p><div class="row"><button class="secondary" id="heardAll" disabled>다 들렸어요</button><button class="secondary" id="heardNone" disabled>다 안 들렸어요</button></div><div class="row" style="margin-top:8px"><button class="secondary" id="traceRepeat" disabled>다시 스윕</button><button class="secondary" id="traceSkip">건너뛰기</button></div><div class="trace-tempo"><label for="traceTempo">템포</label><span class="tempo-end">빠르게</span><input id="traceTempo" type="range" min="450" max="1500" step="50" value="'+hunt.pace+'" aria-label="비프 간격"><span class="tempo-end">느리게</span><output id="traceTempoValue">'+hunt.pace+'ms</output></div></div><div id="traceGraph">'+scanGraph(hunt)+'</div>';
  $('transitionTap').onclick=traceTap;
+ $('traceTempo').oninput=e=>{if(!hunt)return;scanPace=hunt.pace=Math.min(1500,Math.max(450,+e.target.value));$('traceTempoValue').textContent=hunt.pace+'ms'};
  $('heardAll').onclick=()=>traceSweepAnswer('all');
  $('heardNone').onclick=()=>traceSweepAnswer('none');
  $('traceRepeat').onclick=()=>traceSweepAnswer('repeat');
@@ -100,22 +101,22 @@ function runTracePass(direction,lo,hi,step){
  const p=hunt.point;
  if(p.passN>=10||p.beeps>=160){showTraceWarning('반복해도 안정적인 경계가 확인되지 않았습니다.');return}
  p.passN++;p.direction=direction;p.lo=Math.round(clamp(lo));p.hi=Math.round(clamp(hi));p.step=step;
- const levels=traceLevels(lo,hi,direction,step),pulses=step===1?levels.flatMap(v=>[v,v]):levels;
- // Repeat the bottom level and keep the tap window open after the final beep.
- const pass={id:p.passN,direction,levels:[...pulses,levels.at(-1),levels.at(-1)],i:0,active:null,recent:[],lingered:false};
+ const levels=traceLevels(lo,hi,direction,step);
+ // One beep per amplitude level. Keep a silent response window after the last beep.
+ const pass={id:p.passN,direction,levels,i:0,active:null,recent:[]};
  hunt.pass=pass;setSweepAnswers(false);$('transitionTap').disabled=false;
  $('traceRange').textContent=(step===1?'Fine 1 dB':'Coarse '+step+' dB')+' · '+p.hi+' → '+p.lo+' dBFS · '+p.passN+'회차';
  function pulse(){
   if(!hunt||hunt.pass!==pass||!playing)return;
   if(ctx.state!=='running'){stop('오디오가 중단되었습니다.');return}
-  if(pass.i>=pass.levels.length){if(!pass.lingered){pass.lingered=true;$('traceRange').textContent='최저 레벨 도착 · 늦은 응답 기다리는 중';after(Math.max(1500,hunt.pace),pulse);return}hunt.liveDb=null;$('traceGraph').innerHTML=scanGraph(hunt);traceMiss(pass);return}
+  if(pass.i>=pass.levels.length){hunt.liveDb=null;$('traceGraph').innerHTML=scanGraph(hunt);traceMiss(pass);return}
   if(p.beeps>=160){hunt.pass=null;showTraceWarning('충분히 반복했지만 경계가 확인되지 않았습니다.');return}
   const db=pass.levels[pass.i++],onset=performance.now()+60;
   pass.active={db,onset};pass.recent.push(pass.active);if(pass.recent.length>16)pass.recent.shift();p.beeps++;hunt.liveDb=db;hunt.liveFreq=p.freq;
-  tone(p.freq,hunt.ear,db,.06,.34);
+  tone(p.freq,hunt.ear,db,.06,.22);
   trials.push({event:'trace_beep',mode:'scan',ear:hunt.ear,freq:p.freq,level:db,testId:hunt.id,trialId:p.passN,onsetMs:Math.round(onset-(hunt.origin??(hunt.origin=onset))),direction,time:new Date().toISOString()});
   $('traceGraph').innerHTML=scanGraph(hunt);
-  after(hunt.pace,pulse)
+  if(pass.i===pass.levels.length){$('traceRange').textContent='최저 레벨 · 응답 대기';after(Math.max(1250,hunt.pace),pulse)}else after(hunt.pace,pulse)
  }pulse()
 }
 function cancelTracePass(){
@@ -339,6 +340,6 @@ $('save').onclick=()=>{if(!session.some(x=>x.freq)&&!trials.length)return;const 
 function csvExport(data,t){const cols=['type','timestamp','mode','freq_hz','ear','repeat','threshold_dbfs','quality','reversals','trial_level_dbfs','catch','slot','response','correct','test_id','trial_id','onset_ms','response_ms','tap_ms','assigned','nominal_dbfs','from_hz','to_hz','end_ms','direction','candidate_lo_dbfs','candidate_hi_dbfs','bound_dbfs','bound_relation'];const rows=data.filter(x=>x.freq).map(x=>{const r=Array(cols.length).fill('');Object.assign(r,{0:'threshold',1:x.time,2:x.mode,3:x.freq,4:x.ear,5:x.rep??'',6:x.value??'',7:x.quality,8:x.rev?.join(';')??'',14:x.testId??'',25:x.boundaryLo??'',26:x.boundaryHi??'',27:x.boundDb??'',28:x.quality==='below range'?'<=':x.quality==='above range'?'>':''});return r});t.forEach(x=>rows.push([x.event||'trial',x.time,x.mode,x.freq,x.ear,x.rep,'','','',x.level,x.catch,x.slot,x.response,x.correct,x.testId,x.trialId,x.onsetMs,x.responseMs,x.tapMs,x.assigned,x.nominalDb,x.fromHz,x.toHz,x.endMs,x.direction,x.candidateLo,x.candidateHi,'','']));const cell=x=>'"'+String(x??'').replaceAll('"','""')+'"';const csv=[cols,...rows].map(r=>r.map(cell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='earlab-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 $('export').onclick=()=>csvExport(session,trials);
 function renderHistory(){$('historyBody').innerHTML=history.length?history.map((x,i)=>'<div class="card historyitem"><div><b>'+esc(new Date(x.date).toLocaleString('ko-KR'))+'</b><p>'+x.records.filter(r=>r.freq||r.mode==='scan').length+' 측정 · '+x.trials.filter(t=>t.event!=='tap').length+' 자극</p></div><div class="row"><button class="secondary" data-open="'+i+'">보기</button><button class="secondary" data-csv="'+i+'">CSV</button><button class="secondary" data-del="'+i+'" aria-label="이력 삭제">삭제</button></div></div>').join(''):'<div class="card empty">저장된 측정 이력이 없습니다.</div>';document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const x=history[+b.dataset.open];if(session.length&&!confirm('현재 측정 세션을 저장된 이력으로 바꿀까요?'))return;session=structuredCloneSafe(x.records);trials=structuredCloneSafe(x.trials);updateCount();tab('results')});document.querySelectorAll('[data-csv]').forEach(b=>b.onclick=()=>{const x=history[+b.dataset.csv];csvExport(x.records,x.trials)});document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('이 측정 이력을 삭제할까요?')){const i=+b.dataset.del,old=history.splice(i,1)[0];if(!saveHistory()){history.splice(i,0,old);alert('삭제 저장 실패')}renderHistory()}})}
-$('homeStart').onclick=()=>{if(playing)return;mode='scan';scanEar='L';scanSelected=new Set(F);scanPace=1000;$('ready').checked=true;$('advancedSettings').open=false;renderModes();tab('test');startScan()};
+$('homeStart').onclick=()=>{if(playing)return;mode='scan';scanEar='L';scanSelected=new Set(F);$('ready').checked=true;$('advancedSettings').open=false;renderModes();tab('test');startScan()};
 $('homeAdvanced').onclick=()=>{tab('test');$('advancedSettings').open=true};
 renderBuild();renderModes();renderControl();updateCount();
