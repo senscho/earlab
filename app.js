@@ -1,5 +1,5 @@
 "use strict";
-const BUILD_NUMBER=17,BUILD_TIME="12/18 22:38 PT";
+const BUILD_NUMBER=18,BUILD_TIME="12/18 22:59 PT";
 function renderBuild(){const label=document.getElementById("buildVersion");if(!label)return;const colors=["#a5f3fc","#fde68a","#c4b5fd","#fca5a5","#86efac","#f9a8d4"];label.textContent="Build "+BUILD_NUMBER+" · "+BUILD_TIME;label.style.color=colors[BUILD_NUMBER%colors.length];label.style.borderColor=colors[BUILD_NUMBER%colors.length]}
 const $=id=>document.getElementById(id), F=[125,250,500,1000,2000,3000,4000,6000,8000,12000,16000], LOW=-100,HIGH=-35, INITIAL=-65;
 const modes=[['scan','Adaptive Threshold Trace','주파수별 음량 경계 자동 추적','∿'],['compare','L/R Compare','좌우 교대 비프','↔'],['sweep','Frequency Sweep','좌우 주파수 순회','∿'],['manual','Manual Threshold','슬라이더로 임계값 기록','≋'],['blind','Blind Adaptive','연속 랜덤 비프 · 자동 적응','◉'],['2afc','2AFC','두 구간 중 소리 선택','Ⅱ']];
@@ -74,16 +74,17 @@ function setManualCoordinate(f,v){
  if($('record'))$('record').disabled=true;if(playing&&$('manualPlaying'))$('manualPlaying').textContent='다음 비프에서 반영';updateManualCursor()
 }
 function bindManualGraph(){
- const plot=$('manualPlot');if(!plot)return;let pointer=null;
+ const plot=$('manualPlot');if(!plot)return;let pointer=null,inverse=null;
  const change=e=>{
-  const matrix=plot.getScreenCTM();if(!matrix)return;
-  const p=plot.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(matrix.inverse());
+  if(!inverse)return;
+  const p=plot.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(inverse);
   const v=graphSelection(q.x,q.y);setManualCoordinate(v.freq,v.level)
  };
- plot.onpointerdown=e=>{if(pointer!==null||e.button>0)return;e.preventDefault();pointer=e.pointerId;plot.setPointerCapture?.(pointer);change(e)};
+ plot.onpointerdown=e=>{if(pointer!==null||e.button>0)return;const matrix=plot.getScreenCTM();if(!matrix)return;try{inverse=matrix.inverse()}catch{return}e.preventDefault();pointer=e.pointerId;plot.setPointerCapture?.(pointer);change(e)};
  plot.onpointermove=e=>{if(pointer===e.pointerId){e.preventDefault();change(e)}};
- plot.onpointerup=e=>{if(pointer===e.pointerId){change(e);pointer=null}};
- plot.onpointercancel=()=>{pointer=null};plot.onlostpointercapture=()=>{pointer=null};
+ const reset=()=>{pointer=null;inverse=null};
+ plot.onpointerup=e=>{if(pointer===e.pointerId){change(e);reset()}};
+ plot.onpointercancel=reset;plot.onlostpointercapture=reset;
  plot.onkeydown=e=>{let i=F.indexOf(freq),v=level;if(e.key==='ArrowLeft')i--;else if(e.key==='ArrowRight')i++;else if(e.key==='ArrowUp')v--;else if(e.key==='ArrowDown')v++;else return;e.preventDefault();setManualCoordinate(F[Math.max(0,Math.min(F.length-1,i))],v)};
  updateManualCursor()
 }
