@@ -13,7 +13,7 @@ $('ready').onchange=()=>{if(!$('ready').checked)stop('준비 상태를 다시 �
 function tab(id){if(playing)stop('',true);document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==id);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='test')renderControl();if(id==='results')renderResults();if(id==='history')renderHistory()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function renderModes(){$('modes').innerHTML=modes.map(([id,name,desc,mark])=>'<button class="mode '+(mode===id?'active':'')+'" data-mode="'+id+'"><span class="mark">'+mark+'</span><span><b>'+name+'</b><small>'+desc+'</small></span></button>').join('');document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(playing)stop('',true);mode=b.dataset.mode;renderModes();renderControl();$('work').scrollIntoView({block:'nearest',behavior:'smooth'})})}
-const desc={scan:'주파수를 고정한 채 비프 음량을 스윕합니다. 들림↔안 들림이 바뀌는 순간만 탭하세요. 이전 측정값을 이용해 다음 주파수의 탐색 범위를 자동 조정합니다.',compare:'같은 레벨의 순음을 왼쪽과 오른쪽에 번갈아 재생합니다.',sweep:'125 Hz부터 16 kHz까지 각 주파수에서 왼쪽·오른쪽 순서로 비프를 재생합니다.',manual:'한쪽 귀에서 반복되는 비프를 듣고 레벨을 낮춰, 더 이상 들리지 않는 경계값을 기록하세요.',blind:'비프가 계속 자동으로 재생됩니다. 들릴 때마다 해당 귀를 누르세요. 소리가 안 들리면 아무것도 누르지 마세요. 주파수·귀·음량·시점은 숨겨집니다.', '2afc':'두 구간 중 소리가 있었던 구간을 고르세요. 어느 귀에도 날 수 있으며 음량은 숨겨집니다.'};
+const desc={scan:'주파수를 고정한 채 비프 음량을 스윕합니다. 들리던 비프가 안 들리기 시작하는 순간만 탭하세요. 이전 측정값을 이용해 다음 주파수의 탐색 범위를 자동 조정합니다.',compare:'같은 레벨의 순음을 왼쪽과 오른쪽에 번갈아 재생합니다.',sweep:'125 Hz부터 16 kHz까지 각 주파수에서 왼쪽·오른쪽 순서로 비프를 재생합니다.',manual:'한쪽 귀에서 반복되는 비프를 듣고 레벨을 낮춰, 더 이상 들리지 않는 경계값을 기록하세요.',blind:'비프가 계속 자동으로 재생됩니다. 들릴 때마다 해당 귀를 누르세요. 소리가 안 들리면 아무것도 누르지 마세요. 주파수·귀·음량·시점은 숨겨집니다.', '2afc':'두 구간 중 소리가 있었던 구간을 고르세요. 어느 귀에도 날 수 있으며 음량은 숨겨집니다.'};
 function levelHTML(){return '<div class="field"><div class="val"><label for="level">디지털 신호 레벨</label><span class="value" id="levelText">'+level+' dBFS</span></div><input class="range" id="level" type="range" min="-100" max="-35" step="1" value="'+level+'"><div class="ends"><span>−100 · 작음</span><span>−35 · 상한</span></div></div>'}
 function freqHTML(){
  const index=F.indexOf(freq);
@@ -71,12 +71,12 @@ function nextTraceFrequency(){
  if(!hunt||!playing)return;
  if(hunt.index>=hunt.queue.length){hunt=null;stop('자동 경계 추적 완료. 결과에서 좌우 귀를 비교하세요.');return}
  const f=hunt.queue[hunt.index],range=predictRange(f,hunt.records.filter(r=>r.quality==='confirmed'));
- hunt.point={freq:f,lo:range.lo,hi:range.hi,source:range.source,passN:0,taps:[],beeps:0,missPasses:0,fullMisses:0,direction:'up',step:SEEDS.has(f)?2:1};
- hunt.liveDb=null;renderTraceLive();after(300,()=>runTracePass('up',range.lo,range.hi,hunt.point.step))
+ hunt.point={freq:f,lo:range.lo,hi:range.hi,source:range.source,passN:0,taps:[],beeps:0,missPasses:0,fullMisses:0,direction:'down',step:3};
+ hunt.liveDb=null;renderTraceLive();after(300,()=>runTracePass('down',range.lo,range.hi,hunt.point.step))
 }
 function renderTraceLive(){
  const p=hunt.point;
- $('controls').innerHTML='<div class="livepanel scan-live"><div class="small" id="traceStatus">'+(hunt.ear==='L'?'왼쪽':'오른쪽')+' · '+(hunt.index+1)+'/'+hunt.queue.length+' 주파수</div><div class="big" id="traceFreq">'+fLabel(p.freq)+'</div><div class="note" id="traceRange">'+p.source+'</div><button class="primary transition-tap" id="transitionTap">변화 순간 탭</button><p class="note">들리기 시작하거나 사라지는 순간에만 탭. 놓쳐도 다음 스윕이 자동으로 이어집니다.</p><button class="secondary" id="traceSkip">이 주파수 건너뛰기</button></div><div id="traceGraph">'+scanGraph(hunt)+'</div>';
+ $('controls').innerHTML='<div class="livepanel scan-live"><div class="small" id="traceStatus">'+(hunt.ear==='L'?'왼쪽':'오른쪽')+' · '+(hunt.index+1)+'/'+hunt.queue.length+' 주파수</div><div class="big" id="traceFreq">'+fLabel(p.freq)+'</div><div class="note" id="traceRange">'+p.source+'</div><button class="primary transition-tap" id="transitionTap">변화 순간 탭</button><p class="note">들리던 소리가 사라지는 순간만 탭. 최저 레벨에 도착해도 잠시 기다려 줍니다.</p><button class="secondary" id="traceSkip">이 주파수 건너뛰기</button></div><div id="traceGraph">'+scanGraph(hunt)+'</div>';
  $('transitionTap').onclick=traceTap;
  $('traceSkip').onclick=()=>{if(!hunt||!playing)return;cancelTracePass();finishTracePoint(null,'skipped')};$('live').innerHTML=''
 }
@@ -85,21 +85,24 @@ function traceLevels(lo,hi,direction,step){
  const a=[];if(direction==='up'){for(let v=lo;v<hi;v+=step)a.push(v);a.push(hi)}else{for(let v=hi;v>lo;v-=step)a.push(v);a.push(lo)}return a
 }
 function runTracePass(direction,lo,hi,step){
+ direction='down';
  if(!hunt||!playing)return;
  if(ctx.state!=='running'){stop('오디오가 중단되었습니다.');return}
  const p=hunt.point;
  if(p.passN>=10||p.beeps>=160){showTraceWarning('반복해도 안정적인 경계가 확인되지 않았습니다.');return}
  p.passN++;p.direction=direction;p.lo=Math.round(clamp(lo));p.hi=Math.round(clamp(hi));p.step=step;
- const levels=traceLevels(lo,hi,direction,step),pass={id:p.passN,direction,levels:p.taps.length&&step===1?levels.flatMap(v=>[v,v]):levels,i:0,active:null,recent:[]};
+ const levels=traceLevels(lo,hi,direction,step),pulses=step===1?levels.flatMap(v=>[v,v]):levels;
+ // Repeat the bottom level and keep the tap window open after the final beep.
+ const pass={id:p.passN,direction,levels:[...pulses,levels.at(-1),levels.at(-1)],i:0,active:null,recent:[],lingered:false};
  hunt.pass=pass;
- $('traceRange').textContent=(direction==='up'?'음량 증가':'음량 감소')+' · '+p.lo+' ~ '+p.hi+' dBFS · '+p.passN+'회차';
+ $('traceRange').textContent=(step===1?'Fine 1 dB':'Coarse '+step+' dB')+' · '+p.hi+' → '+p.lo+' dBFS · '+p.passN+'회차';
  function pulse(){
   if(!hunt||hunt.pass!==pass||!playing)return;
   if(ctx.state!=='running'){stop('오디오가 중단되었습니다.');return}
-  if(pass.i>=pass.levels.length){hunt.pass=null;hunt.liveDb=null;$('traceGraph').innerHTML=scanGraph(hunt);traceMiss(pass);return}
+  if(pass.i>=pass.levels.length){if(!pass.lingered){pass.lingered=true;$('traceRange').textContent='최저 레벨 도착 · 늦은 응답 기다리는 중';after(Math.max(1500,hunt.pace),pulse);return}hunt.pass=null;hunt.liveDb=null;$('traceGraph').innerHTML=scanGraph(hunt);traceMiss(pass);return}
   if(p.beeps>=160){hunt.pass=null;showTraceWarning('충분히 반복했지만 경계가 확인되지 않았습니다.');return}
   const db=pass.levels[pass.i++],onset=performance.now()+60;
-  pass.active={db,onset};pass.recent.push(pass.active);if(pass.recent.length>5)pass.recent.shift();p.beeps++;hunt.liveDb=db;hunt.liveFreq=p.freq;
+  pass.active={db,onset};pass.recent.push(pass.active);if(pass.recent.length>16)pass.recent.shift();p.beeps++;hunt.liveDb=db;hunt.liveFreq=p.freq;
   tone(p.freq,hunt.ear,db,.06,.34);
   trials.push({event:'trace_beep',mode:'scan',ear:hunt.ear,freq:p.freq,level:db,testId:hunt.id,trialId:p.passN,onsetMs:Math.round(onset-(hunt.origin??(hunt.origin=onset))),direction,time:new Date().toISOString()});
   $('traceGraph').innerHTML=scanGraph(hunt);
@@ -114,52 +117,50 @@ function cancelTracePass(){
 }
 // A tap is delayed by the listener and Bluetooth path: treat recent played levels as a candidate interval.
 function tapCandidate(recent,now){
- const played=recent.filter(x=>x.onset<=now).slice(-3);
+ const played=recent.filter(x=>x.onset<=now);
  if(!played.length)return null;
- const matched=played.at(-1),levels=played.map(x=>x.db);
+ // Keep distinct preceding amplitudes when a level is repeated at the bottom.
+ const matched=played.at(-1),levels=[];
+ for(let i=played.length-1;i>=0&&levels.length<3;i--)if(!levels.includes(played[i].db))levels.push(played[i].db);
  return {db:matched.db,lo:Math.min(...levels),hi:Math.max(...levels),onset:matched.onset}
 }
 function overlappingCandidates(taps){
- const last=taps.slice(-3),up=last.find(t=>t.dir==='up'),down=last.find(t=>t.dir==='down');
- if(last.length<3||!up||!down)return null;
- const lo=Math.max(...last.map(t=>t.lo)),hi=Math.min(...last.map(t=>t.hi));
+ // Coarse locates the region; require at least two independent fine descending sweeps.
+ const fine=taps.filter(t=>t.step===1).slice(-2);
+ if(taps.length<3||fine.length<2||fine[0].pass===fine[1].pass)return null;
+ const lo=Math.max(...fine.map(t=>t.lo)),hi=Math.min(...fine.map(t=>t.hi));
  return lo<=hi&&hi-lo<=2?{lo,hi,value:(lo+hi)/2}:null
 }
 function traceTap(){
  if(!hunt||!hunt.pass?.active||!playing)return;
  const p=hunt.point,pass=hunt.pass,now=performance.now(),candidate=tapCandidate(pass.recent,now);
  if(!candidate)return;
- const tap={db:candidate.db,lo:candidate.lo,hi:candidate.hi,dir:pass.direction,pass:p.passN};
+ const tap={db:candidate.db,lo:candidate.lo,hi:candidate.hi,dir:pass.direction,pass:p.passN,step:p.step};
  p.taps.push(tap);p.missPasses=0;p.fullMisses=0;
  trials.push({event:'trace_transition',mode:'scan',ear:hunt.ear,freq:p.freq,level:tap.db,testId:hunt.id,trialId:p.passN,response:'transition',tapMs:Math.round(now-(hunt.origin??now)),responseMs:Math.round(now-candidate.onset),direction:pass.direction,candidateLo:tap.lo,candidateHi:tap.hi,time:new Date().toISOString()});
  cancelTracePass();
- // Reverse the sweep and intersect three candidate ranges, including both directions.
+ // Repeat descending fine sweeps and intersect their lag-aware candidate ranges.
  const confirmed=overlappingCandidates(p.taps);
  if(confirmed){p.boundaryLo=confirmed.lo;p.boundaryHi=confirmed.hi;finishTracePoint(confirmed.value,'confirmed');return}
- const recent=p.taps.slice(-3),lo=clamp(Math.min(...recent.map(t=>t.lo))-2),hi=clamp(Math.max(...recent.map(t=>t.hi))+2),direction=pass.direction==='up'?'down':'up';
- $('traceRange').textContent='반응 지연 고려 후보 '+tap.lo+' ~ '+tap.hi+' dBFS · 반대 방향 확인';$('traceGraph').innerHTML=scanGraph(hunt);
+ const recent=p.taps.slice(-3),lo=clamp(Math.min(...recent.map(t=>t.lo))-2),hi=clamp(Math.max(...recent.map(t=>t.hi))+2),direction='down';
+ $('traceRange').textContent='반응 지연 고려 후보 '+tap.lo+' ~ '+tap.hi+' dBFS · 1 dB 정밀 재스윕';$('traceGraph').innerHTML=scanGraph(hunt);
  after(500,()=>runTracePass(direction,lo,hi,1))
 }
-function expandedTraceRange(lo,hi,direction){
- // Continue past the opposite endpoint rather than repeating the same range.
- return direction==='down'?{lo:clamp(lo-12),hi}:{lo,hi:clamp(hi+8)}
-}
+function expandedTraceRange(lo,hi){return {lo:clamp(lo-12),hi:clamp(hi+6)}}
 function traceMiss(pass){
  const p=hunt.point;p.missPasses++;
- trials.push({event:'trace_pass',mode:'scan',ear:hunt.ear,freq:p.freq,level:'',testId:hunt.id,trialId:p.passN,response:'no transition tap',direction:pass.direction,nominalDb:p.lo+'..'+p.hi,time:new Date().toISOString()});
+ trials.push({event:'trace_pass',mode:'scan',ear:hunt.ear,freq:p.freq,level:'',testId:hunt.id,trialId:p.passN,response:'no transition tap',direction:'down',nominalDb:p.lo+'..'+p.hi,time:new Date().toISOString()});
  if(p.lo===LOW&&p.hi===HIGH)p.fullMisses++;else p.fullMisses=0;
- const direction=pass.direction==='up'?'down':'up';
- const {lo,hi}=expandedTraceRange(p.lo,p.hi,direction);
- if(p.passN>=10||p.beeps>=160||p.fullMisses>=2){showTraceWarning(p.fullMisses>=2?'최저·최고 레벨을 양방향으로 모두 확인했지만 전환점이 없었습니다.':'반복해서 탐색했지만 안정적인 경계가 확인되지 않았습니다.');return}
- $('traceRange').textContent='탭 없음 · '+(direction==='down'?'더 작은 음량까지 계속 탐색':'더 큰 음량까지 계속 탐색')+' · '+lo+' ~ '+hi+' dBFS';
- // Wider scans move in 3 dB steps until another transition is captured.
- after(350,()=>runTracePass(direction,lo,hi,hi-lo>30?3:2))
+ if(p.passN>=10||p.beeps>=160||p.fullMisses>=2){showTraceWarning(p.fullMisses>=2?'최고→최저 레벨을 두 번 확인했지만 전환점이 없었습니다.':'반복해서 탐색했지만 안정적인 경계가 확인되지 않았습니다.');return}
+ const expand=p.missPasses%2===0,{lo,hi}=expand?expandedTraceRange(p.lo,p.hi):{lo:p.lo,hi:p.hi};
+ $('traceRange').textContent=expand?'탭 없음 · 범위를 넓혀 다시 스윕':'탭 없음 · 같은 범위를 한 번 더 스윕';
+ after(350,()=>runTracePass('down',lo,hi,p.taps.length&&hi-lo<=16?1:3))
 }
 function showTraceWarning(message){
  if(!hunt||!hunt.point)return;const p=hunt.point;cancelTracePass();$('transitionTap').disabled=true;
  $('traceGraph').innerHTML=scanGraph(hunt);
  $('traceRange').innerHTML='<div class="trace-warning"><h3>가청 경계 확인 필요</h3><p>'+message+'</p><p>처음부터 계속 들렸거나, 전혀 들리지 않았거나, 탭을 놓쳤을 수 있습니다. AirPods 연결과 낮은 시스템 볼륨, 좌우 설정을 확인하세요. 음압이 보정되지 않은 검사이므로 청력 이상으로 판정하지 않습니다.</p><button class="primary" id="retryTrace">재시도</button><div class="row" style="margin-top:8px"><button class="secondary" id="heardThroughout">계속 들렸음</button><button class="secondary" id="notThroughout">전혀 안 들렸음</button></div></div>';
- $('retryTrace').onclick=()=>{p.passN=0;p.beeps=0;p.missPasses=0;p.fullMisses=0;p.taps=[];$('transitionTap').disabled=false;trials.push({event:'trace_retry',mode:'scan',ear:hunt.ear,freq:p.freq,testId:hunt.id,time:new Date().toISOString()});runTracePass('up',p.lo,p.hi,p.hi-p.lo>30?3:2)};
+ $('retryTrace').onclick=()=>{p.passN=0;p.beeps=0;p.missPasses=0;p.fullMisses=0;p.taps=[];$('transitionTap').disabled=false;trials.push({event:'trace_retry',mode:'scan',ear:hunt.ear,freq:p.freq,testId:hunt.id,time:new Date().toISOString()});runTracePass('down',p.lo,p.hi,3)};
  $('heardThroughout').onclick=()=>finishTracePoint(null,'heard throughout');
  $('notThroughout').onclick=()=>finishTracePoint(null,'not heard throughout')
 }
@@ -200,7 +201,7 @@ function scanGraph(active=null){
  return '<div class="card scan-graph"><h2>주파수별 가청 경계</h2>'+position+svg+'<div class="earlegend"><span class="left">● 왼쪽</span><span class="right">● 오른쪽</span><span style="color:#007c78">○ 재생 중</span></div><p class="note">'+data.length+'개 확인된 주파수 · 점선은 측정점을 연결한 시각적 가이드. 디지털 신호 dBFS, 임상 음압 아님.</p></div>'
 }
 function scanCard(r,actions=false){
- if(r.protocol==='trace-v1')return '<div class="card"><h2>'+(r.ear==='L'?'왼쪽':'오른쪽')+' · '+fLabel(r.freq)+'</h2><div class="value">'+(Number.isFinite(r.value)?r.value.toFixed(1)+' dBFS':'추정 불가')+'</div><p class="note">'+r.passes+' 스윕 · '+r.taps.length+' 전환점 · '+(r.quality==='confirmed'?'양방향 반복 확인'+(r.boundaryLo!=null?' · 후보 '+r.boundaryLo+' ~ '+r.boundaryHi+' dBFS':''):r.quality==='skipped'?'건너뜀':r.quality==='heard throughout'?'계속 들렸다고 응답 (임계점 미측정)':r.quality==='not heard throughout'?'안 들렸다고 응답 (임계점 미측정)':'미확정 (청력 부재로 판정하지 않음)')+'</p></div>';
+ if(r.protocol==='trace-v1')return '<div class="card"><h2>'+(r.ear==='L'?'왼쪽':'오른쪽')+' · '+fLabel(r.freq)+'</h2><div class="value">'+(Number.isFinite(r.value)?r.value.toFixed(1)+' dBFS':'추정 불가')+'</div><p class="note">'+r.passes+' 스윕 · '+r.taps.length+' 전환점 · '+(r.quality==='confirmed'?'하향 정밀 반복 확인'+(r.boundaryLo!=null?' · 후보 '+r.boundaryLo+' ~ '+r.boundaryHi+' dBFS':''):r.quality==='skipped'?'건너뜀':r.quality==='heard throughout'?'계속 들렸다고 응답 (임계점 미측정)':r.quality==='not heard throughout'?'안 들렸다고 응답 (임계점 미측정)':'미확정 (청력 부재로 판정하지 않음)')+'</p></div>';
  if(r.protocol==='pinpoint-v2'||r.protocol==='pinpoint-v3'){
   const q={'frequency transition':'주파수 경계 기록','unconfirmed transition':'미확정 경계','bracketed':'음량 경계 추정','no transition':'전환점 탭 없음','interrupted':'측정 중단','inconsistent':'응답 불일치','above digital cap':'레벨 상한 도달','below digital floor':'레벨 하한 도달','insufficient':'추정 불가'}[r.quality]||r.quality;
   return '<div class="card"><h2>'+(r.ear==='L'?'왼쪽':'오른쪽')+' · '+(r.pointHz?fLabel(r.pointHz):'경계 없음')+'</h2><p class="note">'+q+' · 탐색 '+r.level+' dBFS · '+(r.direction==='up'?'저 → 고':'고 → 저')+'</p>'+(Number.isFinite(r.value)?'<div class="value">'+r.value+' dBFS</div><p class="note">고정 디지털 레벨의 가청 경계점 (음압 미보정)</p>':'')+(r.taps.length?'<p class="note">전환점 '+r.taps.map(t=>fLabel(t.freq)).join(' → ')+'</p>':'')+(actions&&r.resumeHz&&r.resumeHz>r.lo&&r.resumeHz<r.hi?'<button class="primary" id="nextBoundary">다음 경계 계속 탐색</button>':'')+(actions&&r.pointHz&&r.quality==='frequency transition'?'<div class="row" style="margin-top:8px"><button class="secondary" data-follow-db="-3" '+(r.level<=LOW?'disabled':'')+'>−3 dB 주변 탐색</button><button class="secondary" data-follow-db="3" '+(r.level>=HIGH?'disabled':'')+'>+3 dB 주변 탐색</button></div>':'')+(actions?'<button class="secondary" id="repeatScan" style="margin-top:8px">반대 방향 탐색</button>':'')+'</div>'
