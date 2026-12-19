@@ -13,7 +13,7 @@ $('ready').onchange=()=>{if(!$('ready').checked)stop('준비 상태를 다시 �
 function tab(id){if(playing)stop('',true);document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==id);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='test')renderControl();if(id==='results')renderResults();if(id==='history')renderHistory()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function renderModes(){$('modes').innerHTML=modes.map(([id,name,desc,mark])=>'<button class="mode '+(mode===id?'active':'')+'" data-mode="'+id+'"><span class="mark">'+mark+'</span><span><b>'+name+'</b><small>'+desc+'</small></span></button>').join('');document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(playing)stop('',true);mode=b.dataset.mode;renderModes();renderControl();$('work').scrollIntoView({block:'nearest',behavior:'smooth'})})}
-const desc={scan:'빠른 탐색 중 소리가 사라지거나 다시 나타나는 순간만 탭하세요. 즉시 주파수 주변을 확대하고 음량 경계도 찾습니다.',compare:'같은 레벨의 순음을 왼쪽과 오른쪽에 번갈아 재생합니다.',sweep:'125 Hz부터 16 kHz까지 각 주파수에서 왼쪽·오른쪽 순서로 비프를 재생합니다.',manual:'한쪽 귀에서 반복되는 비프를 듣고 레벨을 낮춰, 더 이상 들리지 않는 경계값을 기록하세요.',blind:'비프가 계속 자동으로 재생됩니다. 들릴 때마다 해당 귀를 누르세요. 소리가 안 들리면 아무것도 누르지 마세요. 주파수·귀·음량·시점은 숨겨집니다.', '2afc':'두 구간 중 소리가 있었던 구간을 고르세요. 어느 귀에도 날 수 있으며 음량은 숨겨집니다.'};
+const desc={scan:'빠른 탐색 중 소리가 사라지거나 다시 나타나는 순간만 탭하세요. 즉시 주파수 주변을 확대해 고정 음량의 경계점을 기록합니다.',compare:'같은 레벨의 순음을 왼쪽과 오른쪽에 번갈아 재생합니다.',sweep:'125 Hz부터 16 kHz까지 각 주파수에서 왼쪽·오른쪽 순서로 비프를 재생합니다.',manual:'한쪽 귀에서 반복되는 비프를 듣고 레벨을 낮춰, 더 이상 들리지 않는 경계값을 기록하세요.',blind:'비프가 계속 자동으로 재생됩니다. 들릴 때마다 해당 귀를 누르세요. 소리가 안 들리면 아무것도 누르지 마세요. 주파수·귀·음량·시점은 숨겨집니다.', '2afc':'두 구간 중 소리가 있었던 구간을 고르세요. 어느 귀에도 날 수 있으며 음량은 숨겨집니다.'};
 function levelHTML(){return '<div class="field"><div class="val"><label for="level">디지털 신호 레벨</label><span class="value" id="levelText">'+level+' dBFS</span></div><input class="range" id="level" type="range" min="-100" max="-35" step="1" value="'+level+'"><div class="ends"><span>−100 · 작음</span><span>−35 · 상한</span></div></div>'}
 function freqHTML(){
  const index=F.indexOf(freq);
@@ -31,7 +31,7 @@ for(const [id,list] of [['quick',[1000]],['standard',[250,500,1000,2000,4000,800
 $('start').onclick=start;if($('record'))$('record').onclick=()=>{if(!playing)return;session.push({mode:'manual',freq,ear,value:level,quality:'manual',time:new Date().toISOString()});updateCount();stop('기록했습니다: '+fmt(freq)+' Hz · '+ear+' · '+level+' dBFS.');}
 }
 // Transition-driven coarse search, local frequency zoom, then amplitude bracketing.
-let scan=null,hunt=null,scanRange=[125,16000],scanEar='L',scanDirection='up',scanSpeed=4;
+let scan=null,hunt=null,scanRange=[125,16000],scanEar='L',scanDirection='up',scanSpeed=4,scanTrack=null;
 const fLabel=f=>Math.round(f).toLocaleString()+' Hz';
 function scanFreqAt(s,t){return s.from*Math.pow(s.to/s.from,Math.max(0,Math.min(1,t/s.duration)))}
 function scanElapsed(){return Math.max(0,Math.min(scan.duration,ctx.currentTime-scan.audioStart))}
@@ -43,30 +43,31 @@ function renderScanControl(){
  $('controls').innerHTML='<div class="field"><div class="fieldtitle">측정할 귀</div><div class="seg"><button data-scan-ear="L" class="'+(scanEar==='L'?'on':'')+'">왼쪽 L</button><button data-scan-ear="R" class="'+(scanEar==='R'?'on':'')+'">오른쪽 R</button></div></div>'+levelHTML()+
  '<div class="field"><div class="val"><label>탐색 범위</label><b>'+fLabel(scanRange[0])+' – '+fLabel(scanRange[1])+'</b></div><div class="row"><button class="secondary" id="scanFull">전체 범위</button><button class="secondary" id="scanReverse">방향: '+(scanDirection==='up'?'저 → 고':'고 → 저')+'</button></div></div><div class="field"><div class="fieldtitle">초기 탐색 속도 · 약 '+Math.round(duration)+'초</div><div class="seg">'+[3,4,8].map(x=>'<button data-speed="'+x+'" class="'+(scanSpeed===x?'on':'')+'">'+({3:'빠름',4:'기본',8:'느림'}[x])+'</button>').join('')+'</div></div>'+
  '<button class="primary" id="scanStart" '+(!$('ready').checked||playing?'disabled':'')+'>경계 탐색 시작</button><p class="note">처음에는 아무 버튼도 누르지 않습니다. 소리가 사라지거나 다시 나타나는 순간에만 탭하세요. 최대 −35 dBFS; 실제 음압 미보정.</p>'+
- (last?'<div class="scan-latest">'+scanCard(last,true)+'</div>':'');
+ scanGraph()+(last?'<div class="scan-latest">'+scanCard(last,true)+'</div>':'');
  $('live').innerHTML='';
  $('level').oninput=e=>{level=+e.target.value;$('levelText').textContent=level+' dBFS'};
- document.querySelectorAll('[data-scan-ear]').forEach(b=>b.onclick=()=>{scanEar=b.dataset.scanEar;renderScanControl()});
+ document.querySelectorAll('[data-scan-ear]').forEach(b=>b.onclick=()=>{scanEar=b.dataset.scanEar;scanTrack=null;renderScanControl()});
  document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{scanSpeed=+b.dataset.speed;renderScanControl()});
- $('scanFull').onclick=()=>{scanRange=[125,16000];renderScanControl()};
+ $('scanFull').onclick=()=>{scanRange=[125,16000];scanTrack=null;renderScanControl()};
  $('scanReverse').onclick=()=>{scanDirection=scanDirection==='up'?'down':'up';renderScanControl()};
  $('scanStart').onclick=startScan;
  if($('nextBoundary'))$('nextBoundary').onclick=()=>{
-  scanEar=last.ear;level=last.level;scanDirection=last.direction;
+  scanEar=last.ear;level=last.level;scanDirection=last.direction;scanTrack=null;
   scanRange=scanDirection==='up'?[Math.min(16000,last.resumeHz),last.hi]:[last.lo,Math.max(125,last.resumeHz)];
   if(scanRange[1]<=scanRange[0])scanRange=[125,16000];
   renderScanControl();$('work').scrollIntoView({block:'nearest',behavior:'smooth'});startScan()
  };
  document.querySelectorAll('[data-refine]').forEach(b=>b.onclick=()=>{const r=last.interests[+b.dataset.refine];scanRange=[r.lo,r.hi];scanEar=last.ear;level=last.level;scanDirection=last.direction==='up'?'down':'up';renderScanControl()});
- if($('repeatScan'))$('repeatScan').onclick=()=>{scanRange=[last.lo,last.hi];scanEar=last.ear;level=last.level;scanDirection=last.direction==='up'?'down':'up';renderScanControl()}
+ document.querySelectorAll('[data-follow-db]').forEach(b=>b.onclick=()=>{scanEar=last.ear;level=clamp(last.level+(+b.dataset.followDb));scanTrack=last.trackId||last.id;scanRange=zoomRange(last.pointHz,.5);scanDirection=last.direction==='up'?'down':'up';renderScanControl();$('work').scrollIntoView({block:'nearest',behavior:'smooth'});startScan()});
+ if($('repeatScan'))$('repeatScan').onclick=()=>{scanRange=[last.lo,last.hi];scanEar=last.ear;level=last.level;scanDirection=last.direction==='up'?'down':'up';scanTrack=null;renderScanControl()}
 }
 async function startScan(){
  if(playing||!$('ready').checked)return;const token=++run;playing=true;
  try{await audio();if(token!==run||!playing){if(!playing&&bus)bus.gain.value=0;return}}
  catch(e){stop();$('live').textContent=e.message;return}
  $('stop').disabled=false;
- hunt={id:Date.now()+'-pinpoint',ear:scanEar,level:clamp(level),direction:scanDirection,lo:scanRange[0],hi:scanRange[1],taps:[],pass:0,time:new Date().toISOString(),radius:.5,phase:'coarse',point:null,volume:null};
- playScanPass(scanRange[0],scanRange[1],scanDirection,Math.max(3,Math.log2(scanRange[1]/scanRange[0])*scanSpeed))
+ hunt={id:Date.now()+'-pinpoint',trackId:scanTrack||Date.now()+'-track',ear:scanEar,level:clamp(level),direction:scanDirection,lo:scanRange[0],hi:scanRange[1],taps:[],pass:0,time:new Date().toISOString(),radius:.5,phase:'coarse',point:null,volume:null};
+ playScanPass(scanRange[0],scanRange[1],scanDirection,Math.max(scanTrack?8:3,Math.log2(scanRange[1]/scanRange[0])*scanSpeed))
 }
 function playScanPass(lo,hi,direction,duration){
  if(!hunt||!playing)return;
@@ -90,7 +91,7 @@ function playScanPass(lo,hi,direction,duration){
 function renderPinpoint(){
  const z=hunt.phase==='zoom';
  $('controls').innerHTML='<div class="livepanel scan-live"><div class="small">'+(z?'주파수 확대 '+hunt.zoomCount+' / 3':'빠른 주파수 탐색')+' · '+(hunt.ear==='L'?'왼쪽 귀':'오른쪽 귀')+'</div><div class="progress"><i id="scanBar" style="width:0%"></i></div><div class="big">'+(z?'경계 집중 탐색':'변화 순간을 찾으세요')+'</div><p class="note">소리가 사라지거나 다시 나타나는 순간 탭. 그 전까지는 아무것도 누르지 마세요.</p><button class="primary transition-tap" id="transitionTap">변화 순간 탭</button><p class="note">'+(z?fLabel(scan.lo)+' – '+fLabel(scan.hi)+' · 범위 확대 중':'음량 고정 · '+hunt.level+' dBFS')+'</p></div>';
- $('transitionTap').onclick=transitionTap;$('live').innerHTML=''
+ $('transitionTap').onclick=transitionTap;$('live').innerHTML=scanGraph(hunt)
 }
 function logScanPass(s,response,elapsed,f){
  trials.push({event:'scan_pass',mode:'scan',ear:hunt.ear,level:hunt.level,response,testId:hunt.id,trialId:hunt.pass,fromHz:s.from,toHz:s.to,freq:f,tapMs:f?Math.round(elapsed*1000):'',endMs:Math.round(elapsed*1000),time:new Date().toISOString(),direction:s.direction})
@@ -106,54 +107,24 @@ function transitionTap(){
  if(hunt.phase==='coarse'){hunt.coarseHz=f;hunt.phase='zoom';hunt.zoomCount=1;hunt.radius=.5}
  else {hunt.zoomCount++;hunt.radius/=2}
  if(hunt.zoomCount>3){
-  const last=hunt.taps.slice(-2).map(x=>x.freq);hunt.point=Math.sqrt(last[0]*last[1]);hunt.spread=Math.abs(Math.log2(last[1]/last[0]));hunt.phase='volume';
-  $('controls').innerHTML='<div class="livepanel"><div class="big">'+fLabel(hunt.point)+'</div><p>주파수 경계 추정 완료 · 음량 탐색으로 전환</p></div>';
-  after(650,()=>startVolumeSearch());return
+  const last=hunt.taps.slice(-2).map(x=>x.freq);hunt.point=Math.sqrt(last[0]*last[1]);hunt.spread=Math.abs(Math.log2(last[1]/last[0]));finishHunt(hunt.level,'frequency transition');return
  }
  // Immediately reverse the local sweep, progressively narrowing the logarithmic interval.
  const recent=hunt.taps.slice(-2),center=recent.length>1&&recent.every(x=>x.phase==='zoom')?Math.sqrt(recent[0].freq*recent[1].freq):f;
  hunt.center=center;const [lo,hi]=zoomRange(center,hunt.radius);
- $('controls').innerHTML='<div class="livepanel"><div class="big">'+fLabel(f)+'</div><p>범위를 좁히는 중…</p></div>';
+ $('controls').innerHTML='<div class="livepanel"><div class="big">'+fLabel(f)+'</div><p>범위를 좁히는 중…</p></div>';$('live').innerHTML=scanGraph(hunt);
  after(450,()=>playScanPass(lo,hi,s.direction==='up'?'down':'up',8))
 }
 function showZoomMiss(s){
- $('controls').innerHTML='<div class="livepanel"><div class="big">경계가 다시 안 잡혔나요?</div><p>범위를 넓혀 다시 스윕하거나 이전 탐색점에서 음량 경계를 확인하세요.</p><button class="primary" id="retryZoom">범위 넓혀 재시도</button><button class="secondary" id="usePoint" style="margin-top:8px">현재 위치에서 음량 탐색</button></div>';
+ $('controls').innerHTML='<div class="livepanel"><div class="big">경계가 다시 안 잡혔나요?</div><p>범위를 넓혀 재탐색하거나 마지막 탭 위치를 미확정 경계점으로 기록하세요.</p><button class="primary" id="retryZoom">범위 넓혀 재시도</button><button class="secondary" id="usePoint" style="margin-top:8px">현재 위치 기록 (미확정)</button></div>';
  $('retryZoom').onclick=()=>{hunt.radius=Math.min(1,hunt.radius*2);const [lo,hi]=zoomRange(hunt.center,hunt.radius);playScanPass(lo,hi,s.direction==='up'?'down':'up',10)};
- $('usePoint').onclick=()=>{hunt.point=hunt.taps.at(-1).freq;hunt.spread=null;hunt.phase='volume';startVolumeSearch()}
-}
-function startVolumeSearch(){
- if(!hunt||!playing)return;hunt.volume={heard:null,miss:null,current:hunt.level,count:0,waiting:false,step:3};playVolumeProbe()
-}
-function playVolumeProbe(){
- if(!hunt||!playing)return;if(ctx.state!=='running'){stop('오디오가 중단되었습니다.');return}
- const v=hunt.volume;v.waiting=false;
- $('controls').innerHTML='<div class="livepanel scan-live"><div class="small">음량 경계 탐색 · '+fLabel(hunt.point)+'</div><div class="big">비프를 들어보세요</div><p class="note">주파수 고정 · 음량만 자동 조정</p><div class="response blind-response"><button class="secondary" data-volume-answer="heard" disabled>들림</button><button class="secondary" data-volume-answer="miss" disabled>안 들림</button></div><p class="note">정확하게 응답하세요. 상한 −35 dBFS.</p></div>';
- tone(hunt.point,hunt.ear,v.current,.1,.5);
- after(750,()=>{if(!hunt||hunt.volume!==v)return;v.waiting=true;document.querySelectorAll('[data-volume-answer]').forEach(b=>{b.disabled=false;b.onclick=()=>volumeAnswer(b.dataset.volumeAnswer)})})
-}
-function volumeNext(v,answer){
- const db=v.current;if(answer==='heard'){v.heard=v.heard===null?db:Math.min(v.heard,db)}else{v.miss=v.miss===null?db:Math.max(v.miss,db)}
- if(v.heard!==null&&v.miss!==null){
-  if(v.miss>=v.heard)return {done:true,value:null,quality:'inconsistent'};
-  if(v.heard-v.miss<=1)return {done:true,value:v.heard,quality:'bracketed'};
-  return {done:false,next:Math.floor((v.heard+v.miss)/2)}
- }
- const next=clamp(db+(answer==='heard'?-v.step:v.step));
- if(next===db)return {done:true,value:null,quality:answer==='heard'?'below digital floor':'above digital cap'};
- return {done:false,next}
-}
-function volumeAnswer(answer){
- if(!hunt||!hunt.volume.waiting)return;const v=hunt.volume;v.waiting=false;v.count++;
- trials.push({event:'volume_probe',mode:'scan',ear:hunt.ear,freq:hunt.point,level:v.current,response:answer,testId:hunt.id,trialId:v.count,time:new Date().toISOString()});
- const result=volumeNext(v,answer);
- if(result.done||v.count>=28){finishHunt(result.done?result.value:null,result.done?result.quality:'insufficient');return}
- v.current=result.next;after(350,playVolumeProbe)
+ $('usePoint').onclick=()=>{hunt.point=hunt.taps.at(-1).freq;hunt.spread=null;finishHunt(null,'unconfirmed transition')}
 }
 function recordHunt(value,quality){
  const h=hunt;if(!h)return;
  const point=h.point||h.taps.at(-1)?.freq||null;
  const resumeHz=h.coarseHz?(h.direction==='up'?Math.min(h.hi,h.coarseHz*2**.12):Math.max(h.lo,h.coarseHz/2**.12)):null;
- session.push({mode:'scan',protocol:'pinpoint-v2',id:h.id,testId:h.id,ear:h.ear,level:h.level,lo:h.lo,hi:h.hi,direction:h.direction,pointHz:point,freq:point??undefined,value,quality,spread:h.spread??null,taps:h.taps,resumeHz,time:h.time,complete:quality!=='interrupted',interests:[],segments:[]});
+ session.push({mode:'scan',protocol:'pinpoint-v3',id:h.id,testId:h.id,trackId:h.trackId,ear:h.ear,level:h.level,lo:h.lo,hi:h.hi,direction:h.direction,pointHz:point,freq:point??undefined,value,quality,spread:h.spread??null,taps:h.taps,resumeHz,time:h.time,complete:quality!=='interrupted',interests:[],segments:[]});
  updateCount()
 }
 function finishHunt(value,quality){
@@ -163,10 +134,31 @@ function captureScan(){
  if(scan&&hunt){const s=scan;logScanPass(s,'interrupted',scanElapsed());endSweep(s)}
  if(hunt){recordHunt(null,'interrupted');hunt=null}
 }
+function scanGraph(pending=null){
+ const data=session.filter(r=>r.mode==='scan'&&r.protocol==='pinpoint-v3'&&r.quality==='frequency transition'&&Number.isFinite(r.pointHz)&&Number.isFinite(r.value));
+ const candidate=pending?.taps?.length?{pointHz:pending.taps.at(-1).freq,value:pending.level,ear:pending.ear}:null;
+ const all=candidate?[...data,candidate]:data;
+ const lo=all.length?Math.max(LOW,Math.min(-75,Math.floor((Math.min(...all.map(r=>r.value))-5)/5)*5)):LOW;
+ const hi=all.length?Math.min(HIGH,Math.max(-55,Math.ceil((Math.max(...all.map(r=>r.value))+5)/5)*5)):HIGH;
+ const x=f=>40+278*Math.log2(f/125)/7,y=db=>18+140*(hi-db)/(hi-lo);
+ let svg='<svg class="plot" viewBox="0 0 340 192" role="img" aria-label="측정된 주파수별 상대 가청 경계점">';
+ for(let db=hi;db>=lo;db-=5){svg+='<line x1="40" x2="318" y1="'+y(db)+'" y2="'+y(db)+'" stroke="#dce4ee"/><text x="34" y="'+(y(db)+3)+'" font-size="10" text-anchor="end" fill="#66768a">'+db+'</text>'}
+ for(const f of [125,250,500,1000,2000,4000,8000,16000])svg+='<line x1="'+x(f)+'" x2="'+x(f)+'" y1="18" y2="158" stroke="#e7ebf0"/><text x="'+x(f)+'" y="176" font-size="9" text-anchor="middle" fill="#66768a">'+fmt(f)+'</text>';
+ for(const ear of ['L','R']){
+  const color=ear==='L'?'#176bb3':'#d06543';
+  // Only connect adjacent points from the same explicitly followed local boundary.
+  const groups=new Map();for(const r of data.filter(r=>r.ear===ear&&r.trackId)){if(!groups.has(r.trackId))groups.set(r.trackId,[]);groups.get(r.trackId).push(r)}
+  for(const group of groups.values()){const sorted=group.slice().sort((a,b)=>a.value-b.value);if(sorted.length>1)svg+='<polyline points="'+sorted.map(r=>x(r.pointHz)+','+y(r.value)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="1.5" opacity=".65" stroke-dasharray="3 3"/>'}
+  for(const r of data.filter(r=>r.ear===ear))svg+='<circle cx="'+x(r.pointHz)+'" cy="'+y(r.value)+'" r="4" fill="'+color+'"><title>'+fLabel(r.pointHz)+' · '+r.value+' dBFS</title></circle>'
+ }
+ if(candidate)svg+='<circle cx="'+x(candidate.pointHz)+'" cy="'+y(candidate.value)+'" r="5.5" fill="white" stroke="'+(candidate.ear==='L'?'#176bb3':'#d06543')+'" stroke-width="2"/>';
+ svg+='</svg>';
+ return '<div class="card scan-graph"><h2>주파수별 가청 경계</h2><p class="note">고정 음량에서 확인된 전환점 · dBFS</p>'+svg+'<div class="earlegend"><span class="left">● 왼쪽</span><span class="right">● 오른쪽</span></div><p class="note">'+data.length+'개 측정점'+(candidate?' · ○ 현재 확대 중':'')+' · 점선은 같은 경계 주변에서 연속 측정한 점을 연결합니다. 미측정 구간은 추정하지 않습니다.</p></div>'
+}
 function scanCard(r,actions=false){
- if(r.protocol==='pinpoint-v2'){
-  const q={'bracketed':'음량 경계 추정','no transition':'전환점 탭 없음','interrupted':'측정 중단','inconsistent':'응답 불일치','above digital cap':'레벨 상한 도달','below digital floor':'레벨 하한 도달','insufficient':'추정 불가'}[r.quality]||r.quality;
-  return '<div class="card"><h2>'+(r.ear==='L'?'왼쪽':'오른쪽')+' · '+(r.pointHz?fLabel(r.pointHz):'경계 없음')+'</h2><p class="note">'+q+' · 탐색 '+r.level+' dBFS · '+(r.direction==='up'?'저 → 고':'고 → 저')+'</p>'+(Number.isFinite(r.value)?'<div class="value">'+r.value+' dBFS</div><p class="note">1 dB 디지털 단계의 경계 추정값 (임상 정확도 아님)</p>':'')+(r.taps.length?'<p class="note">전환점 '+r.taps.map(t=>fLabel(t.freq)).join(' → ')+'</p>':'')+(actions&&r.resumeHz&&r.resumeHz>r.lo&&r.resumeHz<r.hi?'<button class="primary" id="nextBoundary">다음 경계 계속 탐색</button>':'')+(actions?'<button class="secondary" id="repeatScan" style="margin-top:8px">반대 방향 탐색</button>':'')+'</div>'
+ if(r.protocol==='pinpoint-v2'||r.protocol==='pinpoint-v3'){
+  const q={'frequency transition':'주파수 경계 기록','unconfirmed transition':'미확정 경계','bracketed':'음량 경계 추정','no transition':'전환점 탭 없음','interrupted':'측정 중단','inconsistent':'응답 불일치','above digital cap':'레벨 상한 도달','below digital floor':'레벨 하한 도달','insufficient':'추정 불가'}[r.quality]||r.quality;
+  return '<div class="card"><h2>'+(r.ear==='L'?'왼쪽':'오른쪽')+' · '+(r.pointHz?fLabel(r.pointHz):'경계 없음')+'</h2><p class="note">'+q+' · 탐색 '+r.level+' dBFS · '+(r.direction==='up'?'저 → 고':'고 → 저')+'</p>'+(Number.isFinite(r.value)?'<div class="value">'+r.value+' dBFS</div><p class="note">고정 디지털 레벨의 가청 경계점 (음압 미보정)</p>':'')+(r.taps.length?'<p class="note">전환점 '+r.taps.map(t=>fLabel(t.freq)).join(' → ')+'</p>':'')+(actions&&r.resumeHz&&r.resumeHz>r.lo&&r.resumeHz<r.hi?'<button class="primary" id="nextBoundary">다음 경계 계속 탐색</button>':'')+(actions&&r.pointHz&&r.quality==='frequency transition'?'<div class="row" style="margin-top:8px"><button class="secondary" data-follow-db="-3" '+(r.level<=LOW?'disabled':'')+'>−3 dB 주변 탐색</button><button class="secondary" data-follow-db="3" '+(r.level>=HIGH?'disabled':'')+'>+3 dB 주변 탐색</button></div>':'')+(actions?'<button class="secondary" id="repeatScan" style="margin-top:8px">반대 방향 탐색</button>':'')+'</div>'
  }
  const pos=f=>Math.max(0,Math.min(100,100*Math.log2(f/r.lo)/Math.log2(r.hi/r.lo)));
  return '<div class="card"><h2>'+(r.ear==='L'?'왼쪽':'오른쪽')+' · '+r.level+' dBFS</h2><p class="note">'+fLabel(r.lo)+' – '+fLabel(r.hi)+' · '+(r.direction==='up'?'저 → 고':'고 → 저')+' · '+(r.complete?'완료':'중단')+'</p><div class="scan-track" role="img" aria-label="스윕 가청 구간">'+r.segments.map(x=>'<span class="'+x.state+'" style="left:'+pos(x.lo)+'%;width:'+(pos(x.hi)-pos(x.lo))+'%"></span>').join('')+'</div><div class="row scan-legend"><span>● 들림</span><span>● 안 들림</span><span>● 미응답</span></div>'+
@@ -269,7 +261,7 @@ function aggregates(data,filter){const out=[];for(const m of ['manual','blind','
 function esc(s){return String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))}
 function chart(rows){const xs=f=>40+F.indexOf(f)*28,ys=v=>20+(HIGH-v)*2.15;let g='<svg class="plot" viewBox="0 0 340 195" role="img" aria-label="주파수별 좌우 임계값 그래프">';for(const d of [-35,-50,-65,-80,-100])g+='<line x1="40" x2="320" y1="'+ys(d)+'" y2="'+ys(d)+'" stroke="#dce4ee"/><text x="34" y="'+(ys(d)+3)+'" text-anchor="end" font-size="10" fill="#66768a">'+d+'</text>';F.forEach((f,i)=>{g+='<text x="'+xs(f)+'" y="180" text-anchor="middle" font-size="9" fill="#66768a">'+fmt(f)+'</text>'});for(const e of ['L','R']){const p=rows.filter(r=>Number.isFinite(r[e])),color=e==='L'?'#176bb3':'#d06543';if(p.length>1)g+='<polyline points="'+p.map(r=>xs(r.f)+','+ys(r[e])).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2"/>';p.forEach(r=>g+='<circle cx="'+xs(r.f)+'" cy="'+ys(r[e])+'" r="3.5" fill="'+color+'"/>')}return g+'</svg>'}
 function deltaChart(rows){const x0=170,max=Math.max(5,...rows.filter(r=>Number.isFinite(r.L)&&Number.isFinite(r.R)).map(r=>Math.abs(r.R-r.L))),scale=125/max;let g='<svg class="plot" viewBox="0 0 340 '+(35+rows.length*27)+'" role="img" aria-label="좌우 감도 차이 그래프"><text x="42" y="15" font-size="10" fill="#d06543">오른쪽 더 민감</text><text x="226" y="15" font-size="10" fill="#176bb3">왼쪽 더 민감</text><line x1="170" x2="170" y1="20" y2="'+(25+rows.length*27)+'" stroke="#a9b6c6"/>';rows.forEach((r,i)=>{const y=34+i*27;g+='<text x="5" y="'+(y+4)+'" font-size="11" fill="#66768a">'+fmt(r.f)+'</text>';if(Number.isFinite(r.L)&&Number.isFinite(r.R)){const d=r.R-r.L,w=Math.abs(d)*scale;g+='<rect x="'+(d<0?x0-w:x0)+'" y="'+(y-7)+'" width="'+Math.max(1,w)+'" height="14" rx="3" fill="'+(d<0?'#d06543':'#176bb3')+'"/><text x="'+(d<0?x0-w-4:x0+w+4)+'" y="'+(y+4)+'" font-size="10" fill="#152338" text-anchor="'+(d<0?'end':'start')+'">'+(d>0?'+':'')+d.toFixed(1)+'</text>'}else g+='<text x="178" y="'+(y+4)+'" font-size="11" fill="#66768a">—</text>'});return g+'</svg>'}
-function renderResults(){const all=aggregates(session,currentChartMode);let h='<div class="card"><div class="field" style="margin:0"><label for="resultMode">측정 방식</label><select id="resultMode">'+[['all','모든 방식'],['scan','Adaptive Sweep'],['manual','Manual'],['blind','Blind Adaptive'],['2afc','2AFC']].map(([v,l])=>'<option value="'+v+'" '+(v===currentChartMode?'selected':'')+'>'+l+'</option>').join('')+'</select></div></div>';const scans=session.filter(x=>x.mode==='scan');if(currentChartMode==='all'||currentChartMode==='scan')h+=scans.map(r=>scanCard(r,false)).join('');if(!all.length&&!scans.length)h+='<div class="card empty">아직 임계값 측정이 없습니다. Manual, Blind 또는 2AFC로 측정해 보세요.</div>';for(const m of ['manual','blind','2afc']){const rows=all.filter(r=>r.m===m);if(!rows.length)continue;h+='<div class="card"><h2>'+modes.find(x=>x[0]===m)[1]+'</h2><p class="note">더 낮은 dBFS에서 감지할수록 해당 조건에서 더 민감합니다.</p>'+chart(rows)+'<div class="earlegend"><span class="left">● 왼쪽</span><span class="right">● 오른쪽</span></div><h2 style="margin-top:22px">좌우 차이 (R − L, dB)</h2>'+deltaChart(rows)+'<div class="tablewrap"><table><thead><tr><th>Hz</th><th class="left">L dBFS</th><th class="right">R dBFS</th><th>Δ dB</th><th>L/R SD</th><th>L/R n</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+fmt(r.f)+'</td><td>'+round(r.L)+(r.Llimit?' *':'')+'</td><td>'+round(r.R)+(r.Rlimit?' *':'')+'</td><td>'+round(Number.isFinite(r.L)&&Number.isFinite(r.R)?r.R-r.L:null)+'</td><td>'+round(r.Lsd)+' / '+round(r.Rsd)+'</td><td>'+(r.Ln||0)+' / '+(r.Rn||0)+'</td></tr>').join('')+'</tbody></table></div><p class="note">SD: 독립 측정값의 표준편차. n은 유효 측정 횟수. * 범위 제한 또는 reversal 부족 포함. — 추정 불가 또는 데이터 부족.</p></div>'}
+function renderResults(){const all=aggregates(session,currentChartMode);let h='<div class="card"><div class="field" style="margin:0"><label for="resultMode">측정 방식</label><select id="resultMode">'+[['all','모든 방식'],['scan','Adaptive Sweep'],['manual','Manual'],['blind','Blind Adaptive'],['2afc','2AFC']].map(([v,l])=>'<option value="'+v+'" '+(v===currentChartMode?'selected':'')+'>'+l+'</option>').join('')+'</select></div></div>';const scans=session.filter(x=>x.mode==='scan');if(currentChartMode==='all'||currentChartMode==='scan')h+=scanGraph()+scans.map(r=>scanCard(r,false)).join('');if(!all.length&&!scans.length)h+='<div class="card empty">아직 임계값 측정이 없습니다. Manual, Blind 또는 2AFC로 측정해 보세요.</div>';for(const m of ['manual','blind','2afc']){const rows=all.filter(r=>r.m===m);if(!rows.length)continue;h+='<div class="card"><h2>'+modes.find(x=>x[0]===m)[1]+'</h2><p class="note">더 낮은 dBFS에서 감지할수록 해당 조건에서 더 민감합니다.</p>'+chart(rows)+'<div class="earlegend"><span class="left">● 왼쪽</span><span class="right">● 오른쪽</span></div><h2 style="margin-top:22px">좌우 차이 (R − L, dB)</h2>'+deltaChart(rows)+'<div class="tablewrap"><table><thead><tr><th>Hz</th><th class="left">L dBFS</th><th class="right">R dBFS</th><th>Δ dB</th><th>L/R SD</th><th>L/R n</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+fmt(r.f)+'</td><td>'+round(r.L)+(r.Llimit?' *':'')+'</td><td>'+round(r.R)+(r.Rlimit?' *':'')+'</td><td>'+round(Number.isFinite(r.L)&&Number.isFinite(r.R)?r.R-r.L:null)+'</td><td>'+round(r.Lsd)+' / '+round(r.Rsd)+'</td><td>'+(r.Ln||0)+' / '+(r.Rn||0)+'</td></tr>').join('')+'</tbody></table></div><p class="note">SD: 독립 측정값의 표준편차. n은 유효 측정 횟수. * 범위 제한 또는 reversal 부족 포함. — 추정 불가 또는 데이터 부족.</p></div>'}
 const blindTrials=trials.filter(t=>t.mode==='blind'&&t.event!=='tap'),catchN=blindTrials.filter(t=>t.catch).length,falseN=blindTrials.filter(t=>t.catch&&t.response!=='none').length,heard=blindTrials.filter(t=>!t.catch&&t.response!=='none').length,wrong=blindTrials.filter(t=>!t.catch&&t.response!=='none'&&!t.correct).length;if(blindTrials.length)h+='<div class="card"><h2>Blind 응답 신뢰도</h2><div class="row"><div><div class="note">무음 오응답률</div><div class="value">'+(catchN?Math.round(100*falseN/catchN)+'%':'—')+'</div><div class="note">'+falseN+'/'+catchN+' 무음 자극</div></div><div><div class="note">좌우 혼동률</div><div class="value">'+(heard?Math.round(100*wrong/heard)+'%':'—')+'</div><div class="note">'+wrong+'/'+heard+' 감지 응답</div></div></div></div>';$('resultBody').innerHTML=h;$('resultMode').onchange=e=>{currentChartMode=e.target.value;renderResults()};$('save').disabled=!session.some(x=>x.freq)&&!trials.length;$('export').disabled=!session.length&&!trials.length}
 function saveHistory(){try{localStorage.setItem('earlab-v1',JSON.stringify(history));return true}catch{return false}}
 $('save').onclick=()=>{if(!session.some(x=>x.freq)&&!trials.length)return;const entry={id:Date.now(),date:new Date().toISOString(),records:structuredCloneSafe(session),trials:structuredCloneSafe(trials)};history.unshift(entry);if(saveHistory()){$('save').textContent='저장 완료';setTimeout(()=>{$('save').textContent='이력에 저장'},1400)}else{history.shift();alert('브라우저 저장에 실패했습니다. CSV로 내보내세요.')}};function structuredCloneSafe(x){return JSON.parse(JSON.stringify(x))}
